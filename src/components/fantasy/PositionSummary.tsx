@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import type { FantasyTeam, League } from "@/lib/fantasy/league";
+import { scoreFor } from "@/lib/fantasy/hooks";
 import type { SlimPlayer } from "@/lib/sleeper.functions";
 import { getTeamResearch } from "@/lib/team-research.functions";
 import { useInsights } from "./PlayerInsights";
@@ -9,6 +10,10 @@ import { PlayerCardTrigger } from "./PlayerSheet";
 import { depthLabel } from "./ResearchTags";
 import { injuryInfo } from "./PlayerCell";
 import { cn } from "@/lib/utils";
+
+function fmtProj(n: number) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
 
 const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"] as const;
 
@@ -46,8 +51,8 @@ function normTeam(team: string) {
 }
 
 /**
- * Quick glance at the bottom of My Team: roster by position with depth,
- * league rank, offense rank, thin-spot counts, and short injury chips.
+ * Quick glance at the bottom of My Team: roster by position with this week's
+ * projection, depth, league rank, offense rank, thin-spot counts, and injury chips.
  */
 export function PositionSummary({
   team,
@@ -111,19 +116,22 @@ export function PositionSummary({
 
     for (const pos of POSITIONS) {
       byPos.get(pos)!.sort((a, b) => {
+        const aProj = scoreFor(a, week, league).projected;
+        const bProj = scoreFor(b, week, league).projected;
+        if (bProj !== aProj) return bProj - aProj;
         const aPts = insights?.players[a.id]?.seasonPts ?? 0;
         const bPts = insights?.players[b.id]?.seasonPts ?? 0;
         return bPts - aPts || a.name.localeCompare(b.name);
       });
     }
     return byPos;
-  }, [team, byId, insights]);
+  }, [team, byId, insights, week, league]);
 
   return (
     <section className="mt-6">
       <h2 className="mb-1 font-display text-2xl font-bold">By position</h2>
       <p className="mb-3 text-sm text-muted-foreground">
-        NFL depth, league rank (#), and team offense rank.
+        This week&apos;s expected points, NFL depth, league rank (#), and team offense rank.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {POSITIONS.map((pos) => {
@@ -158,6 +166,7 @@ export function PositionSummary({
                         : injuryInfo(player.injury)?.tag === "Q"
                           ? "Q"
                           : null);
+                    const proj = scoreFor(player, week, league).projected;
                     return (
                       <li key={player.id}>
                         <PlayerCardTrigger
@@ -166,36 +175,49 @@ export function PositionSummary({
                           league={league}
                           className="rounded-lg px-1.5 py-1.5 hover:bg-secondary/60"
                         >
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <span className="min-w-0 truncate text-sm font-semibold leading-tight">
-                              {player.name}
-                            </span>
-                            {onIr && (
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                IR
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span className="min-w-0 truncate text-sm font-semibold leading-tight">
+                                {player.name}
                               </span>
-                            )}
-                            {depth && (
-                              <span className="text-xs font-bold text-muted-foreground">{depth}</span>
-                            )}
-                            <span
-                              className={cn(
-                                "font-display text-sm font-bold tabular-nums",
-                                rank && rank <= 24 ? "text-foreground" : "text-muted-foreground",
+                              {onIr && (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                  IR
+                                </span>
                               )}
+                              {depth && (
+                                <span className="text-xs font-bold text-muted-foreground">{depth}</span>
+                              )}
+                              <span
+                                className={cn(
+                                  "font-display text-sm font-bold tabular-nums",
+                                  rank && rank <= 24 ? "text-foreground" : "text-muted-foreground",
+                                )}
+                              >
+                                {rank ? `#${rank}` : "—"}
+                              </span>
+                              {player.pos !== "DEF" && off != null && (
+                                <span className="text-xs font-semibold text-muted-foreground">
+                                  Team off #{off}
+                                </span>
+                              )}
+                              {chip && (
+                                <span className="rounded bg-injury-out/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-injury-out">
+                                  {chip}
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className="flex shrink-0 flex-col items-end leading-none"
+                              title={`Expected points week ${week}`}
                             >
-                              {rank ? `#${rank}` : "—"}
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                                Exp
+                              </span>
+                              <span className="font-display text-sm font-bold tabular-nums text-primary">
+                                {fmtProj(proj)}
+                              </span>
                             </span>
-                            {player.pos !== "DEF" && off != null && (
-                              <span className="text-xs font-semibold text-muted-foreground">
-                                Team off #{off}
-                              </span>
-                            )}
-                            {chip && (
-                              <span className="rounded bg-injury-out/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-injury-out">
-                                {chip}
-                              </span>
-                            )}
                           </div>
                         </PlayerCardTrigger>
                       </li>
