@@ -782,9 +782,14 @@ function BenchSide({
             {player.team} · {player.pos}
           </span>
         </div>
-        <span className="shrink-0 font-display text-lg font-bold tabular-nums leading-none">
-          {s.actual.toFixed(1)}
-        </span>
+        <div className={cn("shrink-0", align === "right" ? "text-left" : "text-right")}>
+          <div className="font-display text-lg font-bold tabular-nums leading-none">
+            {s.actual.toFixed(1)}
+          </div>
+          <div className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+            proj {s.projected.toFixed(1)}
+          </div>
+        </div>
       </div>
     </PlayerCardTrigger>
   );
