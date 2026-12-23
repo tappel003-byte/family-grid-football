@@ -2,72 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { TeamCrest, teamTotals } from "@/components/fantasy/MatchupBoard";
 import type { SlimPlayer } from "@/lib/sleeper.functions";
 import type { FantasyTeam, League } from "@/lib/fantasy/league";
+import {
+  FINAL_WEEK,
+  REGULAR_SEASON_WEEKS,
+  SEMI_WEEK,
+  playoffSeeds,
+  type RecordRow,
+} from "@/lib/fantasy/playoffs";
 import { cn } from "@/lib/utils";
-
-const SEMI_WEEK = 16;
-const FINAL_WEEK = 17;
-
-type RecordRow = {
-  index: number;
-  wins: number;
-  losses: number;
-  ties: number;
-  pointsFor: number;
-};
-
-function records(league: League, byId: Map<string, SlimPlayer>): RecordRow[] {
-  const rows: RecordRow[] = league.teams.map((_, index) => ({
-    index,
-    wins: 0,
-    losses: 0,
-    ties: 0,
-    pointsFor: 0,
-  }));
-  const weeksPlayed = Math.min(15, Math.max(0, league.currentWeek - 1));
-  for (let week = 1; week <= weeksPlayed; week++) {
-    for (const [homeIndex, awayIndex] of league.schedule[week - 1] ?? []) {
-      const home = league.teams[homeIndex];
-      const away = league.teams[awayIndex];
-      const homeRecord = rows[homeIndex];
-      const awayRecord = rows[awayIndex];
-      if (!home || !away || !homeRecord || !awayRecord) continue;
-      const homeScore = teamTotals(home, week, league, byId).actual;
-      const awayScore = teamTotals(away, week, league, byId).actual;
-      homeRecord.pointsFor += homeScore;
-      awayRecord.pointsFor += awayScore;
-      if (homeScore > awayScore) {
-        homeRecord.wins++;
-        awayRecord.losses++;
-      } else if (awayScore > homeScore) {
-        awayRecord.wins++;
-        homeRecord.losses++;
-      } else {
-        homeRecord.ties++;
-        awayRecord.ties++;
-      }
-    }
-  }
-  return rows;
-}
-
-const recordPoints = (row: RecordRow) => row.wins * 2 + row.ties;
-const betterRecord = (left: RecordRow, right: RecordRow) =>
-  recordPoints(right) - recordPoints(left) || right.pointsFor - left.pointsFor;
-
-function playoffSeeds(league: League, byId: Map<string, SlimPlayer>): RecordRow[] {
-  const rows = records(league, byId).sort(betterRecord);
-  const divisions = Array.from(
-    new Set(league.teams.map((team) => team.division ?? "").filter(Boolean)),
-  ).sort();
-  if (divisions.length < 2) return rows.slice(0, 4);
-
-  const winners = divisions
-    .map((division) => rows.find((row) => league.teams[row.index]?.division === division))
-    .filter((row): row is RecordRow => Boolean(row))
-    .sort(betterRecord);
-  const rest = rows.filter((row) => !winners.includes(row)).slice(0, 2);
-  return [...winners, ...rest];
-}
 
 export function PlayoffPicture({
   league,
@@ -78,8 +20,8 @@ export function PlayoffPicture({
   byId: Map<string, SlimPlayer>;
   showHeading?: boolean;
 }) {
-  const weeksPlayed = Math.min(15, Math.max(0, league.currentWeek - 1));
-  const clinched = weeksPlayed >= 15;
+  const weeksPlayed = Math.min(REGULAR_SEASON_WEEKS, Math.max(0, league.currentWeek - 1));
+  const clinched = weeksPlayed >= REGULAR_SEASON_WEEKS;
   const ranked = playoffSeeds(league, byId);
   const teamOf = (row?: RecordRow) => (row ? league.teams[row.index] : undefined);
   const semiA = { home: ranked[0], away: ranked[3] };

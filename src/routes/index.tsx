@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { MatchupRecap } from "@/components/fantasy/MatchupRecap";
 import { WeekInReview } from "@/components/fantasy/WeekInReview";
 import { useTimeZone } from "@/lib/timezone";
+import { FINAL_WEEK, SEMI_WEEK, pairsForWeek } from "@/lib/fantasy/playoffs";
 
 export const Route = createFileRoute("/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(playersQueryOptions),
@@ -72,7 +73,7 @@ function MatchupsPage() {
 
   if (!league) return <LoadingScreen label="Drafting your family league…" />;
 
-  const pairs = league.schedule[activeWeek - 1] ?? [];
+  const pairs = pairsForWeek(league, byId, activeWeek);
   const myIdx = league.teams.findIndex((t) => !!user && t.userId === user.id);
   const found = pairs.findIndex((p) => p[0] === myIdx || p[1] === myIdx);
   const myIndex = myIdx >= 0 && found >= 0 ? found : 0;
@@ -107,7 +108,11 @@ function MatchupsPage() {
             {league.name}
           </h1>
           <p className="mt-1 text-base text-muted-foreground sm:text-lg">
-            Week {activeWeek} matchups
+            {activeWeek === SEMI_WEEK
+              ? `Week ${activeWeek} semifinals`
+              : activeWeek === FINAL_WEEK
+                ? `Week ${activeWeek} championship`
+                : `Week ${activeWeek} matchups`}
             {asOfLabel && !weekData.stale ? (
               <span className="text-sm"> · Scores as of {asOfLabel}</span>
             ) : null}
@@ -169,6 +174,14 @@ function MatchupsPage() {
           });
         })()}
       </div>
+
+      {pairs.length === 0 && (
+        <p className="rounded-2xl border bg-card px-4 py-6 text-center text-base text-muted-foreground">
+          {activeWeek === FINAL_WEEK
+            ? "The championship matchup appears once both semifinals have a winner."
+            : `No matchups are listed for week ${activeWeek} yet.`}
+        </p>
+      )}
 
       {home && away && (
         <InsightsProvider week={activeWeek} scoring={league.scoring}>
